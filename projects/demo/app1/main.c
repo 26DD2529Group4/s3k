@@ -51,13 +51,15 @@ void app2_init(void)
 	s3k_word_t uart_size = 0x20;
 	s3k_word_t uart_perm = S3K_MEM_PERM_RW;
 	s3k_word_t uart_slot = 2;
-	mem_init(mon_idx, S3K_BOOT_MEM_UART_IDX, uart_slot, 1, uart_perm, uart_base, uart_size);
+	s3k_word_t uart_fuel = 1;
+	mem_init(mon_idx, S3K_BOOT_MEM_UART_IDX, uart_slot, uart_fuel, uart_perm, uart_base, uart_size);
 
 	s3k_word_t shared_base = BITFLIP_SHARED_BASE;
 	s3k_word_t shared_size = BITFLIP_SHARED_SIZE;
 	s3k_word_t shared_perm = S3K_MEM_PERM_RW;
 	s3k_word_t shared_slot = 3;
-	mem_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_slot, 1, shared_perm, shared_base, shared_size);
+	s3k_word_t shared_fuel = 1;
+	mem_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_slot, shared_fuel, shared_perm, shared_base, shared_size);
 
 	if (s3k_mon_reg_set(mon_idx, S3K_REG_PC, APP2_RAM_ORIGIN) != 0) {
 		printf("App1> Failed to set App2 program counter\n");
@@ -84,19 +86,8 @@ void app3_init(void)
 	s3k_word_t uart_size = 0x20;
 	s3k_word_t uart_perm = S3K_MEM_PERM_RW;
 	s3k_word_t uart_slot = 2;
-	mem_init(mon_idx, S3K_BOOT_MEM_UART_IDX, uart_slot, 1, uart_perm, uart_base, uart_size);
-
-	int err = s3k_tsl_set(S3K_BOOT_TSL_C1_IDX, true);
-	if (err < 0) {
-		printf("App1> Failed to enable App3 hart 1 time slice, err=%d\n", err);
-		// return err;
-	}
-
-	err = s3k_mon_tsl_grant(mon_idx,(S3K_BOOT_TSL_C1_IDX));
-	if (err < 0) {
-		printf("App1> Failed to grant App3 a hart 1 time slice, err=%d\n", err);
-		return;
-	}
+	s3k_word_t uart_fuel = 1;
+	mem_init(mon_idx, S3K_BOOT_MEM_UART_IDX, uart_slot, uart_fuel, uart_perm, uart_base, uart_size);
 	
 	// err = s3k_mon_tsl_derive(mon_idx, S3K_BOOT_TSL_C1_IDX, 1, true, MAX_TIME_SLOT);
 	// if (err < 0) {
@@ -104,12 +95,25 @@ void app3_init(void)
 	// 	return err;
 	// }
 
+	s3k_word_t shared_base = BITFLIP_SHARED_BASE;
+	s3k_word_t shared_size = BITFLIP_SHARED_SIZE;
+	s3k_word_t shared_perm = S3K_MEM_PERM_RW;
+	s3k_word_t shared_fuel = 1; 
+	s3k_word_t shared_slot = 3;
+	mem_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_slot, shared_fuel, shared_perm, shared_base, shared_size);
+
 	if (s3k_mon_reg_set(mon_idx, S3K_REG_PC, APP3_RAM_ORIGIN) != 0) {
 		printf("App1> Failed to set App3 program counter\n");
 		return;
 	}
 	if (s3k_mon_resume(mon_idx) != 0) {
-		printf("App1> Failed to resume App3, err=%d\n", err);
+		printf("App1> Failed to resume App3\n");
+		return;
+	}
+
+	int err = s3k_mon_tsl_derive(mon_idx, 0, 1, true, 16);
+	if (err < 0) {
+		printf("App1> Failed to derive time slice for App3, err=%d\n", err);
 		return;
 	}
 }
