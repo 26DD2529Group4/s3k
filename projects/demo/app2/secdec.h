@@ -17,16 +17,20 @@ typedef enum {
 	SECDEC_INVALID_ARGUMENT,  ///< An argument was invalid.
 } secdec_status_t;
 
-typedef s3k_word_t secdec_word_t; ///< Size of a protected machine word. We can use shorter words to reduce the risk of having more than one bitflip.
-typedef uint8_t secdec_parity_t; ///< Number of SECDED parity bits for a protected machine word.
+#define SECDEC_WORD_BITS 64   ///< Number of bits in a protected machine word.
+#define SECDEC_PARITY_BITS 8  ///< Number of parity bits for a protected machine word.
+// 2^k >= n + k + 1, where n is the number of data bits and k is the number of parity bits
+
+typedef s3k_word_t secdec_word_t; ///< Type of a protected machine word.
+typedef uint8_t secdec_parity_t; ///< Type of SECDED parity bits for a protected machine word.
 
 /**
  * @brief One parity entry, keyed by the address of an aligned machine word.
  */
 typedef struct {
-	s3k_word_t word_address; ///< Aligned address of the protected word.
+	s3k_word_t word_address;   ///< Aligned address of the protected word.
 	secdec_word_t word_value;  ///< Value of the protected word.
-	secdec_parity_t parity;          ///< SECDED parity bits for the protected word.
+	secdec_parity_t parity;    ///< SECDED parity bits for the protected word.
 } secdec_parity_entry_t;
 
 /**
@@ -35,7 +39,7 @@ typedef struct {
  * The backing entries must reside outside the protected memory section.
  */
 typedef struct {
-	secdec_parity_entry_t *entries; ///< Storage for parity entries.
+	secdec_parity_entry_t *entries;  ///< Storage for parity entries.
 	size_t count;                    ///< Number of entries currently stored.
 	size_t capacity;                 ///< Maximum number of entries.
 } secdec_parity_map_t;
@@ -65,8 +69,9 @@ bool secdec_parity_map_set(secdec_parity_map_t *map, s3k_word_t word_address, se
  *
  * @param word Data word to encode.
  * @return Compact SECDED parity code for @p word.
+ * @note Bits order : in 1000, 1 is the global parity bit, 000 are the parity bits for the data bits.
  */
-uint8_t secdec_encode(secdec_word_t word);
+secdec_parity_t secdec_encode(secdec_word_t word);
 
 /**
  * @brief Check a machine word against its stored SECDED parity and correct a single-bit error.
