@@ -2,9 +2,9 @@
 
 #include <stdio.h>
 
-#include "../shared.h"
+#include "../bitflip_memory.h"
 
-volatile unsigned char *const shared = (volatile unsigned char *)BITFLIP_SHARED_BASE;
+volatile unsigned char *const shared = (volatile unsigned char *)BITFLIP_MEMORY_BASE;
 
 unsigned int next_random(unsigned int *state)
 {

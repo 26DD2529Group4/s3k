@@ -2,16 +2,17 @@
 
 #include <stdio.h>
 
-#include "../shared.h"
+#include "../bitflip_memory.h"
+#include "trap_handler.h"
 
-volatile unsigned char *const shared = (volatile unsigned char *)BITFLIP_SHARED_BASE;
+volatile unsigned char *const shared = (volatile unsigned char *)BITFLIP_MEMORY_BASE;
 
 void init_shared_message(void)
 {
-	volatile unsigned char *shared = (volatile unsigned char *)BITFLIP_SHARED_BASE;
+	volatile unsigned char *shared = (volatile unsigned char *)BITFLIP_MEMORY_BASE;
 	const char message[] = BITFLIP_MESSAGE;
 
-	for (size_t i = 0; i < BITFLIP_SHARED_SIZE; ++i) {
+	for (size_t i = 0; i < BITFLIP_MEMORY_SIZE; ++i) {
 		shared[i] = i < sizeof(message) ? (unsigned char)message[i] : '\0';
 	}
 	

@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#include "../shared.h"
+#include "../bitflip_memory.h"
 
 extern char __uart_base[];
 
@@ -54,8 +54,8 @@ void app2_init(void)
 	s3k_word_t uart_fuel = 1;
 	mem_init(mon_idx, S3K_BOOT_MEM_UART_IDX, uart_slot, uart_fuel, uart_perm, uart_base, uart_size);
 
-	s3k_word_t shared_base = BITFLIP_SHARED_BASE;
-	s3k_word_t shared_size = BITFLIP_SHARED_SIZE;
+	s3k_word_t shared_base = BITFLIP_MEMORY_BASE;
+	s3k_word_t shared_size = BITFLIP_MEMORY_SIZE;
 	s3k_word_t shared_perm = S3K_MEM_PERM_RW;
 	s3k_word_t shared_slot = 3;
 	s3k_word_t shared_fuel = 1;
@@ -88,15 +88,9 @@ void app3_init(void)
 	s3k_word_t uart_slot = 2;
 	s3k_word_t uart_fuel = 1;
 	mem_init(mon_idx, S3K_BOOT_MEM_UART_IDX, uart_slot, uart_fuel, uart_perm, uart_base, uart_size);
-	
-	// err = s3k_mon_tsl_derive(mon_idx, S3K_BOOT_TSL_C1_IDX, 1, true, MAX_TIME_SLOT);
-	// if (err < 0) {
-	// 	printf("App1> Failed to assign App3 a hart 1 time slice, err=%d\n", err);
-	// 	return err;
-	// }
 
-	s3k_word_t shared_base = BITFLIP_SHARED_BASE;
-	s3k_word_t shared_size = BITFLIP_SHARED_SIZE;
+	s3k_word_t shared_base = BITFLIP_MEMORY_BASE;
+	s3k_word_t shared_size = BITFLIP_MEMORY_SIZE;
 	s3k_word_t shared_perm = S3K_MEM_PERM_RW;
 	s3k_word_t shared_fuel = 1; 
 	s3k_word_t shared_slot = 3;

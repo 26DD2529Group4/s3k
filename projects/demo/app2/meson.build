@@ -3,6 +3,8 @@ tutorial_app_index = 2
 tutorial_app_sources = files(
   'head.S',
   'main.c',
+  'secdec.h',
+  'trap_handler.h',
 )
 
 subdir('tutorial_app')
