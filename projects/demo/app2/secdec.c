@@ -42,7 +42,7 @@ bool secdec_parity_map_set(secdec_parity_map_t *map, s3k_word_t word_address, se
 
 secdec_parity_t secdec_encode(secdec_word_t word)
 {
-    #include <stdio.h>
+    // #include <stdio.h>
     size_t r = SECDEC_PARITY_BITS;
     size_t n = SECDEC_WORD_BITS;
     
@@ -57,12 +57,12 @@ secdec_parity_t secdec_encode(secdec_word_t word)
         }
         
         uint8_t bit = (word>>data_index) & 1UL;
-        printf("---\nBit at position %zu: %u\n", pos, bit);
+        // printf("---\nBit at position %zu: %u\n", pos, bit);
         data_index++;
 
         // update the global parity bit
         global_parity ^= bit;
-        printf("Global parity: %u\n", global_parity);
+        // printf("Global parity: %u\n", global_parity);
 
         // update the parity bits based on the position of the data bit
         for (size_t p_index = 0; p_index < r; p_index++)
@@ -71,7 +71,7 @@ secdec_parity_t secdec_encode(secdec_word_t word)
                 parity_bits ^= (bit << p_index);
             }
         }
-        printf("Parity bits: 0b%04b\n", parity_bits);
+        // printf("Parity bits: 0b%04b\n", parity_bits);
     }
     // calculate final global parity bit and add in front of the parity bits
     for (size_t p_index = 0; p_index < r; p_index++)
@@ -88,15 +88,17 @@ secdec_status_t secdec_check_and_correct(secdec_word_t *word, secdec_parity_t *s
     }
 
     // syndrome calculation
-    secdec_parity_t calculated_data_parity_bits = secdec_encode(*word) << 1 >> 1; // global parity bit is calculated separately, so we shift it out
-    secdec_parity_t stored_data_parity_bits = *stored_parity << 1 >> 1;
+    // global parity bit is treated separately, so we shift it out
+    secdec_parity_t stored_data_parity_bits = *stored_parity << 1;
+    stored_data_parity_bits >>= 1;
+    secdec_parity_t calculated_data_parity_bits = secdec_encode(*word) << 1 >> 1;
     secdec_parity_t syndrome = calculated_data_parity_bits ^ stored_data_parity_bits;
 
     // general parity calculation
     secdec_parity_t stored_global_parity_bit = *stored_parity >> (SECDEC_PARITY_BITS - 1);
     secdec_parity_t calculated_global_parity_bit = 0;
-    for (size_t i = 0; i < SECDEC_PARITY_BITS - 1; ++i) {
-        calculated_global_parity_bit ^= (stored_data_parity_bits >> i) & 1;
+    for (size_t i = 0; i < SECDEC_PARITY_BITS-1; ++i) {
+        calculated_global_parity_bit ^= ((*stored_parity) >> i) & 1;
     }
     for (size_t i = 0; i < SECDEC_WORD_BITS; ++i) {
         calculated_global_parity_bit ^= (*word >> i) & 1;
@@ -119,7 +121,13 @@ secdec_status_t secdec_check_and_correct(secdec_word_t *word, secdec_parity_t *s
 
     // uneven syndrome: bitflip on data bits
     if (syndrome > 0 && syndrome <= SECDEC_WORD_BITS && (syndrome & (syndrome - 1)) != 0) {
-        *word ^= (1UL << (syndrome - 1));
+        // the bitflip index is equal to syndrome - number of significative bits - 1
+        uint8_t bits_count = 0;
+        while (syndrome >> bits_count) {
+            bits_count++;
+        }
+        uint8_t bitflip_index = syndrome - bits_count - 1;
+        *word ^= (1UL << (bitflip_index));
         return SECDEC_DATA_CORRECTED; // bitflip on data bit corrected
     }
 
