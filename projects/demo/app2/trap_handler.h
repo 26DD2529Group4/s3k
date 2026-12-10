@@ -41,7 +41,7 @@ void app2_trap_handler(void) __attribute__((interrupt("machine")));
  * @param stack_base Base address of the caller-provided trap stack.
  * @param stack_size Size of the trap stack in bytes.
  */
-void app2_trap_handler_setup(void *stack_base, size_t stack_size);
+void app2_trap_handler_setup(s3k_index_t monitor_idx, s3k_index_t derived_idx, void *stack_base, size_t stack_size);
 
 /**
  * @brief Determine whether an exception cause represents a memory read or write fault.
@@ -81,8 +81,8 @@ void app2_handle_memory_access_fault(void);
  * @param capability_index Receives the temporary capability index.
  * @return S3K_SUCCESS on success, or an S3K error code.
  */
-s3k_err_t app2_grant_memory_access(const app2_memory_instruction_t *instruction,
-				   s3k_index_t *capability_index);
+// s3k_err_t app2_grant_memory_access(const app2_memory_instruction_t *instruction);
+s3k_err_t app2_grant_memory_access();
 
 /**
  * @brief Verify and, when possible, correct one protected word before a load.
@@ -125,7 +125,7 @@ s3k_err_t app2_execute_memory_instruction(const app2_memory_instruction_t *instr
  * @param capability_index Index returned by app2_grant_memory_access().
  * @return S3K_SUCCESS on success, or an S3K error code.
  */
-s3k_err_t app2_revoke_memory_access(s3k_index_t capability_index);
+s3k_err_t app2_revoke_memory_access();
 
 /**
  * @brief Advance the saved exception PC past the handled instruction.

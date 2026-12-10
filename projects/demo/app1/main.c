@@ -19,6 +19,18 @@ static void setup_uart(int idx)
 	puts("App1> uart set up!");
 }
 
+int mem_cap_init(s3k_index_t mon_idx, s3k_index_t idx, s3k_fuel_t cfree,
+		    s3k_mem_perm_t perm, s3k_word_t base, s3k_word_t size)
+{
+	int derived_idx = s3k_mon_mem_derive(mon_idx, idx, cfree, perm, base, size);
+	if (derived_idx < 0) {
+		printf("App1> Failed to derive memory capability %lx, err=%d\n", base, derived_idx);
+		return -1;
+	}
+	return derived_idx;
+	
+}
+
 void mem_init(s3k_index_t mon_idx, s3k_index_t idx, s3k_pmp_slot_t slot, s3k_fuel_t cfree,
 		    s3k_mem_perm_t perm, s3k_word_t base, s3k_word_t size)
 {
@@ -57,9 +69,44 @@ void app2_init(void)
 	s3k_word_t shared_base = BITFLIP_MEMORY_BASE;
 	s3k_word_t shared_size = BITFLIP_MEMORY_SIZE;
 	s3k_word_t shared_perm = S3K_MEM_PERM_RW;
-	s3k_word_t shared_slot = 3;
+	// s3k_word_t shared_slot = 3;
 	s3k_word_t shared_fuel = 1;
-	mem_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_slot, shared_fuel, shared_perm, shared_base, shared_size);
+
+	int derived_idx = mem_cap_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_fuel, shared_perm, shared_base, shared_size);
+	if (derived_idx < 0) {
+		printf("App1> Failed to derive monitor capability, err=%d\n", derived_idx);
+		return;
+	}
+
+	// mem_pmp_init()
+
+
+	// mem_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_slot, shared_fuel, shared_perm, shared_base, shared_size);
+
+	int child_idx = s3k_mon_derive(S3K_BOOT_MON_P2_IDX, 1);
+	if (child_idx < 0) {
+		printf("App1> Failed to derive monitor capability, err=%d\n", child_idx);
+		return;
+	}
+
+	int err = s3k_mon_mon_grant(S3K_BOOT_MON_P2_IDX,
+								(s3k_index_t)child_idx);
+	if (err != 0) {
+		printf("App1> Failed to grant monitor capability, err=%d\n", err);
+		return;
+	}
+
+	if (s3k_mon_reg_set(S3K_BOOT_MON_P2_IDX, S3K_REG_A0,
+						(s3k_word_t)child_idx) != 0) {
+		printf("App1> Failed to pass monitor index to App2\n");
+		return;
+	}
+	if (s3k_mon_reg_set(S3K_BOOT_MON_P2_IDX, S3K_REG_A1,
+						(s3k_word_t)derived_idx) != 0) {
+		printf("App1> Failed to pass monitor index to App2\n");
+		return;
+	}
+
 
 	if (s3k_mon_reg_set(mon_idx, S3K_REG_PC, APP2_RAM_ORIGIN) != 0) {
 		printf("App1> Failed to set App2 program counter\n");

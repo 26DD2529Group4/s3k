@@ -5,6 +5,7 @@ tutorial_app_sources = files(
   'main.c',
   'secdec.h',
   'trap_handler.h',
+  'trap_handler.c',
 )
 
 subdir('tutorial_app')
