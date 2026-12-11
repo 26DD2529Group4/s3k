@@ -1,18 +1,14 @@
-# S3K - Safe and Secure Separation Kernel
+# Memory Bitflip Resistence for S3K
 
-## Students
-
-This is a copy of https://github.com/kth-step/s3k/tree/2026-sys-sec as part of the 2026 KTH Project Course on Operating Systems and Compiler Support for Security (DD22529).
+This project is built from https://github.com/kth-step/s3k/tree/2026-sys-sec as part of the 2026 KTH Project Course on Operating Systems and Compiler Support for Security (DD22529).
 
 Students :  
-Lou REINA--KUNTZIGER, Seerat Yasir, Rayan BELAHCENE, Yasmine Schüllerqvist
+Lou REINA--KUNTZIGER, Rayan BELAHCENE (Group 4)
 
+The goal of this project is to add the ability to resist bitflips on a set region of memory.
+The chosen implementation uses SECDED (Single Error Correction, Double Error Detection). The design decisions are detailed in the [Design decisions](#design-decisions) section.
 
-// Seerats line in README.md
-
----
-
-[![CI Build](https://github.com/HAKarlsson/s3k/actions/workflows/build.yml/badge.svg)](https://github.com/HAKarlsson/s3k/actions/workflows/build.yml)
+## Introduction to sk3
 
 S3K is an experimental bare-metal capability-based separation kernel for RISC-V, built for safety- and security-critical systems such as avionics.
 It supports dynamic partitioning with strict spatial and temporal isolation. The kernel is implemented in C and assembly with a small trusted computing base (TCB) and minimal hardware requirements (RISC-V PMP, machine mode and user mode).
@@ -21,98 +17,87 @@ Trusted user processes can dynamically create and destroy partitions. Time is a 
 
 Using the temporal fence instruction (see [PULP's CVA6 implementation](https://github.com/pulp-platform/cva6)), S3K provides time protection between partitions, reducing covert channels from core-local microarchitectural state. To mitigate off-core channels, pair S3K with hardware or platform measures such as cache partitioning, scratchpad/SRAM usage, or flushing shared resources on partition switches.
 
+For additional information on s3k, see the original repo https://github.com/kth-step/s3k.
+
 ## Repository Organization
 
 - `cross/` : Cross-compilation configuration files.
 - `kern/` : Kernel source code and header files.
 - `lib/` : Kernel API library (libs3k).
-- `platform/` : Platform-specific kernel configurations and linker scripts.
-- `projects/` : Example projects demonstrating S3K capabilities.
+- `projects/` : Projects using S3K capabilities.
+  - `projects/demo` : Implementation of the bitflip resistance feature.
 - `scripts/` : Build and development scripts (e.g., Docker wrapper).
 - `API.md` : Kernel API documentation.
 - `LICENSE` : License file.
 - `meson.build` : Meson build configuration.
 - `meson.options` : Kernel build options.
 - `README.md` : This file.
+- `Projet_Spects.pdf` :  Initial Bitflip project specifications.
 
-## Compilation instructions
+## Compilation instructions for Bitflip Project
 
 Requirements: Docker (rootless).
-The repo-managed container image installs the extra tooling needed by the filesystem tutorial targets, including `mtools`, and defaults to `linux/amd64` for compatibility with the published toolchain image.
-The Docker wrapper also publishes container port `5555` to the host by default so the networking tutorial can be reached from macOS or Linux.
-
-### Compiling only the kernel
 
 ```bash
 ./scripts/docker.sh
-meson setup builddir --cross-file=cross/rv64imac.ini
-ninja -C builddir
-```
-
-## Compilation instructions for hello project
-
-```bash
-./scripts/docker.sh
-cd projects/tutorial.01.hello-world
+cd projects/demo
 meson setup builddir --cross-file=../../cross/rv64imac.ini
 ninja -C builddir
 ninja -C builddir qemu-run
 ```
 
-## Tutorial index
+For easier compilation, the following aliases were defined:
 
-- [tutorial.01.hello-world](projects/tutorial.01.hello-world/README.md): minimal UART-enabled application that prints a greeting.
-- [tutorial.02.trap-handler](projects/tutorial.02.trap-handler/README.md): install a trap handler and inspect exception state.
-- [tutorial.03.mem-cap](projects/tutorial.03.mem-cap/README.md): derive and configure memory capabilities with PMP.
-- [tutorial.04.yield](projects/tutorial.04.yield/README.md): start a second process and yield execution to it.
-- [tutorial.05.timing](projects/tutorial.05.timing/README.md): derive or grant timing budget between processes.
-- [tutorial.06.ipc](projects/tutorial.06.ipc/README.md): synchronous IPC between a client and server process.
-- [tutorial.07.ipc-noyield](projects/tutorial.07.ipc-noyield/README.md): asynchronous IPC without the yield flag.
-- [tutorial.08.ipc-cap](projects/tutorial.08.ipc-cap/README.md): transfer a memory capability over IPC.
-- [tutorial.09.3.processes](projects/tutorial.09.3.processes/README.md): run three processes and rebalance timing budget dynamically.
-- [tutorial.10.fs](projects/tutorial.10.fs/README.md): create a disk image, run the filesystem demo, then inspect the written file with `ninja -C builddir disk-read`.
-- [tutorial.11.network](projects/tutorial.11.network/README.md): run the telnet-based integer service and connect from the host on port `5555`.
+```bash
+./script/docker.sh
+cd projects/demo
+build
+run
+```
+
+## Design decisions
+
+### Scope and assumptions
+
+The project aims to detect and correct bitflips in process memory. The initial specification also considered protecting instructions and critical registers, but the project scope was narrowed to memory data. We assume that CPU registers, the cache, CPU execution, and physical PMP registers are not affected by bitflips. The design protects a selected memory region rather than all system memory, since an application may only need protection for specific data. Since the compute overload would be too important, we do not aim to protect executable memory.
+
+The demo models an adversary in a separate application that flips bits in the specific region. This makes corruption observable without claiming to model every possible hardware fault or attack.
+
+### Error-correction code
+
+Several approaches were considered:
+
+- A backup or checksum plus backup is simple and can detect corruption, but requires a lot of extra memory. A backup can itself be corrupted, and a checksum alone cannot identify which data bit to repair. For maximum garanties, we would need to keep 3 versions of the same memory to maximize the chances of being able to correct bitflips.
+- Basic Hamming codes use data parity bits for minimal memory overhead, by only correct one bit. SECDED adds an overall parity bit, allowing correction of a single-bit error and detection of a two-bit error. More complex BCH codes can handle more errors, at the cost of greater complexity.
+
+The project chose SECDED as a compromise between memory overhead and implementation complexity. It protects each 64-bit machine word with eight parity bits (seven Hamming parity bits and one overall parity bit). A single-bit error can be corrected; a double-bit error is detected but not corrected. The design does not guarantee safe recovery from larger numbers of errors. This desicion has been made under the assumption that the most likely scenario is a 0-bit error, followed by a single-bit error event, that double-bit errors rarely happen and that the probability of more than 2 errors is negligeable. Parity bits are kept outside the protected region, but can also be corrected by design.
+
+### Monitoring strategy
+
+The two considered interfaces were explicit protection requests from the application and transparent interception of memory accesses. Explicit requests would be simpler, but require application code to cooperate. The chosen design is transparent: access to the protected region is mediated by memory-access exceptions, rather than asking the application to call the monitor for each operation.
+
+Checks could be performed periodically, for example at the start of each major frame, or on every read and write. Periodic checks have lower overhead but leave a window in which errors can accumulate or be read. The design therefore checks each and every single memory access, accepting the additional runtime cost. To keep that cost bounded, the checks apply only to the selected region, not to the application's code.
+
+For a protected read, the process raises an exception due to the lack of read capability, the handler disassembles the faulting instruction, checks the corresponding word against its stored parity, and corrects a single-bit error before allowing the read to complete. For a write, it computes and records parity for the resulting word. The handler grants only the temporary memory permission needed for that operation, executes the access once, revokes the permission, and advances the saved program counter by the decoded instruction length before resuming the program. If an error cannot be corrected, or handling otherwise fails, the protected application must stop rather than continue with potentially corrupted data.
+
+## Demonstration
+
+`projects/demo` displays a target program that reads memory and an adversary program that simulates bitflips. The goal of this demo is to show how bitflip protection works.
+
+The demo uses three applications: App1 sets up and schedules the other applications, App2 is the target application, and App3 is the fault injector. App2 makes explicit use of the trap-handler interface for the first demonstration : keeping the handler there avoids adding a client-server mechanism where S3K can deliver App2's memory exception to App1. Moving the handler into a separate monitor process is future work.
+
+See dedicated README for more details.
+
+## Tutorials
+
+Theses tutorials are traces of the original S3K repository, demonstrating usage of S3K capabilities.
+They do not concern the present project.
+
 
 ## Future Work
 
-S3K is a research prototype under active development. We have many ideas for improvements but cannot guarantee timelines.
-
-- **Formal verification** [Ongoing] 
-  - Formalizing core kernel abstractions and proving security/safety properties using HOL4.
-  - Extending verification to cover the kernel implementation (binary level).
-- **Kernel reimplementation** [Ongoing]
-  - Reimplementing the kernel in a formally-verifiable language designed for safety-critical systems.
-- **Extended platform support**
-  - Add 32-bit RISC-V support and additional boards/SoCs.
-- **Fine-grained monitor capabilities**
-  - Restrict monitor privileges for more granular partition management.
-- **Asynchronous IPC**
-  - Support message queues alongside current synchronous IPC and message buffers.
-- **Interrupt capabilities**
-  - Let partitions handle hardware interrupts with maintained isolation and security.
-- **Performance testing and benchmarking**
-  - Establish benchmark suites and comprehensive test coverage.
-- **Documentation and examples**
-  - Expand API documentation and add example projects.
-- **OS partition support**
-  - Run real-time operating systems and Linux as isolated partitions within S3K.
-- **User-space library**
-  - Provide a higher-level abstraction over the kernel API for application developers.
+- Implement the trap handler in a separate process that monitors all the other processes. This implies a way to catch the exception raised by the target process due to lack of RW capabilities inside the monitoring process.
 
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgements
-
-This work was supported by KTH CDIS (Centre for Cyber Defence and Information Security) and the Intel Corporation.
-
-## Related Papers
-
-H. Karlsson, and R. Guanciale, "Partitioning Kernel with Capability Controlled Temporal and Spatial Partitioning," in 2025 IEEE 46th Real-Time Systems Symposium (RTSS'25), Dec. 2025.
-
-H. A. Karlsson, “Minimal partitioning kernel with time protection
-and predictability,” in Proc. IEEE European Symposium on Security
-and Privacy Workshops (EuroS&PW’24). IEEE, 2024, pp. 234–241.
-
-K. Palmskog, et al. "Trustworthy Verification of RISC-V Binaries Using Symbolic Execution in HolBA." arXiv preprint arXiv:2503.14135 (2025).
