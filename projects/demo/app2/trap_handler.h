@@ -22,6 +22,8 @@ typedef struct {
 	app2_memory_operation_t operation; ///< Whether the instruction reads or writes memory.
 	s3k_word_t address;                ///< Effective address accessed by the instruction.
 	s3k_word_t value;                  ///< Value read from the source register for a store.
+	bool value_available;               ///< Whether value contains a captured source register value.
+	bool load_unsigned;                ///< Whether a narrow load is zero extended.
 	uint8_t register_index;            ///< Source register for a store or destination for a load.
 	uint8_t access_width;              ///< Number of bytes accessed by the instruction.
 	uint8_t instruction_length;        ///< Encoded instruction length in bytes.
@@ -42,6 +44,7 @@ void app2_trap_handler(void) __attribute__((interrupt("machine")));
  * @param stack_size Size of the trap stack in bytes.
  */
 void app2_trap_handler_setup(s3k_index_t monitor_idx, s3k_index_t derived_idx, void *stack_base, size_t stack_size);
+void app2_parity_init(void);
 
 /**
  * @brief Determine whether an exception cause represents a memory read or write fault.
@@ -75,14 +78,12 @@ void app2_handle_memory_access_fault(void);
 /**
  * @brief Grant a temporary memory capability for the decoded access.
  *
- * Grant only the read or write permission required by @p instruction.
+ * Grant read/write access so SECDED can repair a data bit before the operation.
  *
  * @param instruction Decoded faulting memory instruction.
- * @param capability_index Receives the temporary capability index.
  * @return S3K_SUCCESS on success, or an S3K error code.
  */
-// s3k_err_t app2_grant_memory_access(const app2_memory_instruction_t *instruction);
-s3k_err_t app2_grant_memory_access();
+s3k_err_t app2_grant_memory_access(const app2_memory_instruction_t *instruction);
 
 /**
  * @brief Verify and, when possible, correct one protected word before a load.
@@ -95,7 +96,7 @@ s3k_err_t app2_grant_memory_access();
  * @param parity_map Mapping containing the word's stored parity.
  * @return SECDED result for the word.
  */
-secdec_status_t app2_verify_read_word(secdec_word_t word_address, const secdec_parity_map_t *parity_map);
+secdec_status_t app2_verify_read_word(secdec_word_t word_address, secdec_parity_map_t *parity_map);
 
 /**
  * @brief Calculate and record SECDED parity for the word produced by a store.
@@ -122,7 +123,6 @@ s3k_err_t app2_execute_memory_instruction(const app2_memory_instruction_t *instr
 /**
  * @brief Remove a temporary memory capability after instruction execution.
  *
- * @param capability_index Index returned by app2_grant_memory_access().
  * @return S3K_SUCCESS on success, or an S3K error code.
  */
 s3k_err_t app2_revoke_memory_access();
