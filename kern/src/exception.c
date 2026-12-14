@@ -29,10 +29,15 @@ proc_t *_handle_mret(void)
 {
 	current->regs.pc = current->trap.epc;
 	current->regs.sp = current->trap.esp;
+	if (current->trap.regs_valid) {
+		word_t *regs = (word_t *)&current->regs;
+		for (unsigned i = 1; i < 32; ++i) regs[i] = current->trap.regs[i];
+	}
 	current->trap.ecause = 0;
 	current->trap.eval = 0;
 	current->trap.epc = 0;
 	current->trap.esp = 0;
+	current->trap.regs_valid = false;
 	return current;
 }
 
@@ -46,6 +51,12 @@ proc_t *_handle_delegate(word_t cause, word_t tval)
 	current->trap.eval = tval;
 	current->trap.epc = current->regs.pc;
 	current->trap.esp = current->regs.sp;
+	/* Save the faulting context before handler syscalls overwrite current->regs. */
+	const word_t *regs = (const word_t *)&current->regs;
+	for (unsigned i = 0; i < 32; ++i) {
+		current->trap.regs[i] = regs[i];
+	}
+	current->trap.regs_valid = true;
 	// Sets the PC and SP to the trap handler
 	current->regs.pc = current->trap.tpc;
 	current->regs.sp = current->trap.tsp;

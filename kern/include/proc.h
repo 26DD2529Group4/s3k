@@ -28,6 +28,8 @@ typedef struct proc {
 		word_t tpc, tsp;
 		word_t ecause, eval;
 		word_t epc, esp;
+		word_t regs[32]; ///< Register state captured before entering the user trap handler.
+		bool regs_valid;
 	} trap;
 
 	uint64_t timeout; ///< Timeout for the process, used for scheduling.
