@@ -129,5 +129,35 @@ int main() {
         printf("Corrected word:         0b%04lb\n", word);
         printf("Corrected parity:       0b%04b\n", parity);
     }
+
+    printf("--- Integration test ---\n");
+    secdec_word_t message_word = 0x2d50494c46544942UL;
+    secdec_parity_t message_parity = secdec_encode(message_word);
+    secdec_word_t checked_word = message_word;
+    if ((message_parity & 0x80u) == 0 ||
+        secdec_check_and_correct(&checked_word, &message_parity) != SECDEC_CLEAN) {
+        printf("Integration test failed: original word 0x%lx, parity 0x%02x\n", message_word, message_parity);
+        return 1;
+    }
+
+    checked_word = message_word ^ (1UL << 24);
+    message_parity = secdec_encode(message_word);
+    if (secdec_check_and_correct(&checked_word, &message_parity) != SECDEC_DATA_CORRECTED ||
+        checked_word != message_word) {
+        printf("Integration test failed: corrected word 0x%lx, expected 0x%lx, parity 0x%02x\n", checked_word, message_word, message_parity);
+        return 1;
+    }
+
+    checked_word = message_word ^ (1UL << 58);
+    message_parity = secdec_encode(message_word);
+    if (secdec_check_and_correct(&checked_word, &message_parity) != SECDEC_DATA_CORRECTED ||
+        checked_word != message_word) {
+        printf("High-bit correction test failed: corrected word 0x%lx, expected 0x%lx, parity 0x%02x\n",
+               checked_word, message_word, message_parity);
+        return 1;
+    }
+
+    printf("Integration test passed: original word 0x%lx, parity 0x%02x\n", message_word, message_parity);
+
     return 0;
 }
