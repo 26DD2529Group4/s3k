@@ -17,7 +17,6 @@ void init_shared_message(void)
 	for (size_t i = 0; i < BITFLIP_MEMORY_SIZE; ++i) {
 		shared[i] = i < sizeof(message) ? (unsigned char)message[i] : '\0';
 	}
-	printf("%s\n", (const char *)shared);
 	
 	// __asm__ volatile("fence rw, rw" ::: "memory");
 }
@@ -56,28 +55,26 @@ int main(s3k_index_t monitor_idx, s3k_index_t derived_idx)
 
 	mem_pmp_init(monitor_idx, derived_idx, shared_slot, shared_perm, shared_base, shared_size);
 
-
-	s3k_word_t pc;
-    int err = s3k_mon_reg_get(monitor_idx, S3K_REG_PC, &pc);
-    if (err == 0) {
-        printf("App2> monitored PC: 0x%lx\n", pc);
-    }
+	// debug
+	// s3k_word_t pc;
+    // int err = s3k_mon_reg_get(monitor_idx, S3K_REG_PC, &pc);
+    // if (err == 0) {
+    //     printf("App2> monitored PC: 0x%lx\n", pc);
+    // }
 
 	init_shared_message();
 	app2_parity_init();
 	puts("App2> shared message set");
 	
-	mem_pmp_clear(monitor_idx, derived_idx);
+	mem_pmp_clear(monitor_idx, derived_idx); // comment to disable bitflip protection
+	printf("App2> Bitflip protection enabled\n");
 
+	//printf("App2> byte 2: %c\n", shared[2]); // debug
 
-	printf("App2> byte 2: %c\n", shared[2]);
-
-	printf("App2> ");
+	printf("App2> original message: ");
 	for (size_t i = 0; i < BITFLIP_MEMORY_SIZE && shared[i]; ++i)
 		putchar(shared[i]);
 	putchar('\n');
-	// s3k_sleep_until(0);
-	// printf("App2> %s\n", shared);
 
 
 	for (int i = 0; i < 100; i++) {
@@ -86,7 +83,7 @@ int main(s3k_index_t monitor_idx, s3k_index_t derived_idx)
 			snapshot[i] = (char)shared[i];
 		}
 		snapshot[BITFLIP_MESSAGE_LENGTH] = '\0';
-		printf("App2> %s\n", snapshot);
+		printf("App2> msg: %s\n", snapshot);
 		s3k_sleep_until(0);
 	}
 	return 0;

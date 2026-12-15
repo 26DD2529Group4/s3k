@@ -10,4 +10,5 @@ RUN dpkg -i /tmp/telnet.deb /tmp/mtools.deb \
     && echo '' >> ~/.bashrc \
     && echo 'alias build="meson setup builddir --cross-file=/workspace/cross/rv64imac.ini"' >> ~/.bashrc \
     && echo 'alias run="ninja -C builddir qemu-run"' >> ~/.bashrc \
-    && echo 'alias stop="pkill -9 ninja"' >> ~/.bashrc
+    && echo 'alias stop="pkill -9 ninja"' >> ~/.bashrc \
+    && echo 'alias demo="cd /workspace/projects/demo && ninja -C builddir qemu-run"' >> ~/.bashrc

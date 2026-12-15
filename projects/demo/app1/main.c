@@ -107,11 +107,11 @@ void app2_init(void)
 		return;
 	}
 
-
 	if (s3k_mon_reg_set(mon_idx, S3K_REG_PC, APP2_RAM_ORIGIN) != 0) {
 		printf("App1> Failed to set App2 program counter\n");
 		return;
 	}
+
 	if (s3k_mon_resume(mon_idx) != 0) {
 		printf("App1> Failed to resume App2\n");
 		return;
@@ -147,6 +147,7 @@ void app3_init(void)
 		printf("App1> Failed to set App3 program counter\n");
 		return;
 	}
+	
 	if (s3k_mon_resume(mon_idx) != 0) {
 		printf("App1> Failed to resume App3\n");
 		return;

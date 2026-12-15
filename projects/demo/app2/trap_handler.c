@@ -13,8 +13,8 @@ _Static_assert(BITFLIP_MEMORY_SIZE % sizeof(secdec_word_t) == 0, "protected area
 
 _Noreturn void app2_fail_stop(void)
 {
-	puts("App2: unrecoverable protected memory fault");
-	for (;;) __asm__ volatile("wfi");
+	puts("TRAP> unrecoverable protected memory fault");
+	for (;;) __asm__ volatile("nop");
 }
 
 void app2_trap_handler(void)
@@ -42,6 +42,10 @@ void app2_parity_init(void)
 		parity_entries[i] = (secdec_parity_entry_t){address, word, secdec_encode(word)};
 		++parity_map.count;
 	}
+	// for (size_t i = 0; i < parity_map.count; ++i) {
+	// 	printf("SECDEC> parity entry %zu: address=0x%lx, value=0x%lx, parity=0x%x\n",
+	// 	       i, parity_entries[i].word_address, parity_entries[i].word_value, parity_entries[i].parity);
+	// }
 }
 
 bool app2_is_memory_access_fault(s3k_word_t cause)
@@ -157,7 +161,11 @@ void app2_handle_memory_access_fault(void)
 {
 	app2_memory_instruction_t instruction;
 	/* Decode the faulting instruction before granting access to protected memory. */
-	if (!app2_disassemble_memory_instruction(s3k_vreg_get(S3K_VREG_EPC), &instruction)) app2_fail_stop();
+	if (!app2_disassemble_memory_instruction(s3k_vreg_get(S3K_VREG_EPC), &instruction))
+	{
+		printf("TRAP> Failed to disassemble instruction at 0x%lx\n", s3k_vreg_get(S3K_VREG_EPC));
+		app2_fail_stop();
+	}
 
 	/* Reject accesses outside the protected region or with invalid alignment. */
 	if (instruction.address < BITFLIP_MEMORY_BASE ||
@@ -165,29 +173,48 @@ void app2_handle_memory_access_fault(void)
 	    instruction.address > BITFLIP_MEMORY_BASE + BITFLIP_MEMORY_SIZE - instruction.access_width ||
 	    instruction.address % instruction.access_width != 0)
 	{
+		printf("TRAP> Invalid memory access at 0x%lx (width %u)\n", instruction.address, instruction.access_width);
 		app2_fail_stop();
 	}
 
 	s3k_word_t word_address = instruction.address & ~(s3k_word_t)(WORD_BYTES - 1);
 
 	/* SECDED tracks whole words, so one instruction must not span two words. */
-	if (instruction.address + instruction.access_width > word_address + WORD_BYTES) app2_fail_stop();
+	if (instruction.address + instruction.access_width > word_address + WORD_BYTES) {
+		printf("TRAP> Instruction spans multiple words at 0x%lx\n", instruction.address);
+		app2_fail_stop();
+	}
 
-	if (app2_grant_memory_access(&instruction) != S3K_SUCCESS) app2_fail_stop();
+	if (app2_grant_memory_access(&instruction) != S3K_SUCCESS) {
+		printf("TRAP> Failed to grant memory access at 0x%lx\n", instruction.address);
+		app2_fail_stop();
+	}
 
 	/* Check and repair the old word before reading or modifying it. */
 	secdec_status_t status = app2_verify_read_word(word_address, &parity_map);
 	if (status != SECDEC_CLEAN && status != SECDEC_DATA_CORRECTED &&
-	    status != SECDEC_PARITY_CORRECTED) app2_fail_stop();
+	    status != SECDEC_PARITY_CORRECTED) {
+		printf("TRAP> Failed to verify/read word at 0x%lx with status %d\n", word_address, status);
+		app2_fail_stop();
+	}
 
-	if (app2_execute_memory_instruction(&instruction) != S3K_SUCCESS) app2_fail_stop();
+	if (app2_execute_memory_instruction(&instruction) != S3K_SUCCESS) {
+		printf("TRAP> Failed to execute memory instruction at 0x%lx\n", instruction.address);
+		app2_fail_stop();
+	}
 
 	/* Save parity for the complete word after a store. */
 	if (instruction.operation == APP2_MEMORY_WRITE &&
 	    !app2_record_write_parity(word_address,
-		*(const volatile secdec_word_t *)word_address, &parity_map)) app2_fail_stop();
+		*(const volatile secdec_word_t *)word_address, &parity_map)) {
+		printf("TRAP> Failed to record write parity at 0x%lx\n", word_address);
+		app2_fail_stop();
+	}
 
-	if (app2_revoke_memory_access() != S3K_SUCCESS) app2_fail_stop();
+	if (app2_revoke_memory_access() != S3K_SUCCESS) {
+		printf("TRAP> Failed to revoke memory access\n");
+		app2_fail_stop();
+	}
 
 	/* The instruction was emulated once, so resume at the following instruction. */
 	app2_advance_exception_pc(instruction.instruction_length);
