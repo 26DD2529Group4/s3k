@@ -670,6 +670,37 @@ static proc_t *syscall_ipc_arecv(pid_t pid, word_t args[8])
  */
 typedef proc_t *(*handler_t)(pid_t pid, word_t args[8]);
 
+static const uint8_t trap_reg_offsets[32] = {
+	0, 1, 2, 3, 4, 14, 15, 16, 21, 22, 5, 6, 7, 8, 9, 10,
+	11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30, 31, 17, 18, 19, 20,
+};
+
+static proc_t *syscall_trap_reg_get(pid_t pid, word_t args[8])
+{
+	(void)pid;
+	word_t reg = args[1];
+	if (reg >= 32 || !current->trap.regs_valid) {
+		args[0] = ERR_INVALID_ARGUMENT;
+		return current;
+	}
+	args[1] = reg == 0 ? 0 : current->trap.regs[trap_reg_offsets[reg]];
+	args[0] = ERR_SUCCESS;
+	return current;
+}
+
+static proc_t *syscall_trap_reg_set(pid_t pid, word_t args[8])
+{
+	(void)pid;
+	word_t reg = args[1];
+	if (reg >= 32 || !current->trap.regs_valid) {
+		args[0] = ERR_INVALID_ARGUMENT;
+		return current;
+	}
+	if (reg != 0) current->trap.regs[trap_reg_offsets[reg]] = args[2];
+	args[0] = ERR_SUCCESS;
+	return current;
+}
+
 /**
  * Handlers for individual system calls.
  */
@@ -730,6 +761,8 @@ handler_t handlers[] = {
 	syscall_ipc_replyrecv,
 	syscall_ipc_asend,
 	syscall_ipc_arecv,
+	syscall_trap_reg_get,
+	syscall_trap_reg_set,
 };
 
 /**

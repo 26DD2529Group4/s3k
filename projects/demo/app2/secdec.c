@@ -88,10 +88,10 @@ secdec_status_t secdec_check_and_correct(secdec_word_t *word, secdec_parity_t *s
     }
 
     // syndrome calculation
-    // global parity bit is treated separately, so we shift it out
-    secdec_parity_t stored_data_parity_bits = *stored_parity << 1;
-    stored_data_parity_bits >>= 1;
-    secdec_parity_t calculated_data_parity_bits = secdec_encode(*word) << 1 >> 1;
+    // global parity bit is treated separately, so we mask it out
+    const secdec_parity_t data_parity_mask = (1U << (SECDEC_PARITY_BITS - 1)) - 1U;
+    secdec_parity_t stored_data_parity_bits = *stored_parity & data_parity_mask;
+    secdec_parity_t calculated_data_parity_bits = secdec_encode(*word) & data_parity_mask;
     secdec_parity_t syndrome = calculated_data_parity_bits ^ stored_data_parity_bits;
 
     // general parity calculation
@@ -119,8 +119,12 @@ secdec_status_t secdec_check_and_correct(secdec_word_t *word, secdec_parity_t *s
         return SECDEC_DOUBLE_ERROR; // more than one bitflip was detected
     }
 
+    const secdec_parity_t max_hamming_position =
+        SECDEC_WORD_BITS + SECDEC_PARITY_BITS - 1U;
+
     // uneven syndrome: bitflip on data bits
-    if (syndrome > 0 && syndrome <= SECDEC_WORD_BITS && (syndrome & (syndrome - 1)) != 0) {
+    if (syndrome > 0 && syndrome <= max_hamming_position &&
+        (syndrome & (syndrome - 1)) != 0) {
         // the bitflip index is equal to syndrome - number of significative bits - 1
         uint8_t bits_count = 0;
         while (syndrome >> bits_count) {
@@ -132,7 +136,8 @@ secdec_status_t secdec_check_and_correct(secdec_word_t *word, secdec_parity_t *s
     }
 
     // even syndrome: bitflip on parity bits
-    if (syndrome > 0 && syndrome <= SECDEC_WORD_BITS && (syndrome & (syndrome - 1)) == 0) {
+    if (syndrome > 0 && syndrome <= max_hamming_position &&
+        (syndrome & (syndrome - 1)) == 0) {
         uint8_t bitflip_index = 0; // equals to the number of zeros before the 1 in syndrome 
         while (!((syndrome >> bitflip_index) & 1)) {
             bitflip_index++;

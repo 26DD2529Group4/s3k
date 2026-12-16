@@ -58,7 +58,28 @@ enum {
 	S3K_SYSCALL_IPC_REPLYRECV,
 	S3K_SYSCALL_IPC_ASEND,
 	S3K_SYSCALL_IPC_ARECV,
+	S3K_SYSCALL_TRAP_REG_GET,
+	S3K_SYSCALL_TRAP_REG_SET,
 };
+
+/* Read an ABI register from the saved context of the current delegated trap. */
+static inline int s3k_trap_reg_get(unsigned int riscv_reg, s3k_word_t *value)
+{
+	register s3k_word_t a0 __asm__("a0") = S3K_SYSCALL_TRAP_REG_GET;
+	register s3k_word_t a1 __asm__("a1") = riscv_reg;
+	__asm__ volatile("ecall" : "+r"(a0), "+r"(a1));
+	if (a0 == S3K_SUCCESS && value != NULL) *value = a1;
+	return (int)a0;
+}
+
+static inline int s3k_trap_reg_set(unsigned int riscv_reg, s3k_word_t value)
+{
+	register s3k_word_t a0 __asm__("a0") = S3K_SYSCALL_TRAP_REG_SET;
+	register s3k_word_t a1 __asm__("a1") = riscv_reg;
+	register s3k_word_t a2 __asm__("a2") = value;
+	__asm__ volatile("ecall" : "+r"(a0) : "r"(a1), "r"(a2));
+	return (int)a0;
+}
 
 static inline s3k_pid_t s3k_pid_get(void)
 {
