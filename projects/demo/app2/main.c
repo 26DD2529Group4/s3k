@@ -86,5 +86,10 @@ int main(s3k_index_t monitor_idx, s3k_index_t mem_cap_idx)
 		printf("App2> msg: %s\n", snapshot);
 		s3k_sleep_until(0);
 	}
+	// Testing a store operation
+	shared[0] = 'G';
+	printf("App2> WRITING TO SHARED MEMORY\n");
+	printf("App2> msg: %s\n", shared);
+
 	return 0;
 }
