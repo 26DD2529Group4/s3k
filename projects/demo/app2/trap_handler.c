@@ -70,7 +70,7 @@ bool app2_disassemble_memory_instruction(s3k_word_t pc, app2_memory_instruction_
 
 	instruction->operation = opcode == 0x03 ? APP2_MEMORY_READ : APP2_MEMORY_WRITE;
 	/* EVAL is the address that caused the access fault. */
-	instruction->address = s3k_vreg_get(S3K_VREG_EVAL);
+	instruction->address = (s3k_word_t *)s3k_vreg_get(S3K_VREG_EVAL);
 	/* Loads write rd (bits 11:7); stores read rs2 (bits 24:20). */
 	instruction->register_index = (encoded >> (opcode == 0x03 ? 7 : 20)) & 31;
 	instruction->access_width = 1u << (funct3 & 3);
@@ -99,17 +99,16 @@ s3k_err_t app2_revoke_memory_access(void)
 	return s3k_mon_mem_pmp_clear(g_monitor_idx, g_mem_cap_idx);
 }
 
-secdec_status_t app2_verify_read_word(secdec_word_t address, secdec_parity_map_t *map)
+secdec_status_t app2_verify_read_word(secdec_word_t *address, secdec_parity_map_t *map)
 {
+	s3k_word_t key = (s3k_word_t)address;
 	secdec_parity_t parity;
-	if (!secdec_parity_map_get(map, address, &parity)) return SECDEC_FAILED;
+	if (!secdec_parity_map_get(map, key, &parity)) return SECDEC_FAILED;
 	secdec_word_t word = *(const volatile secdec_word_t *)address;
 	secdec_status_t status = secdec_check_and_correct(&word, &parity);
 	if (status == SECDEC_DATA_CORRECTED) *(volatile secdec_word_t *)address = word;
 	if (status == SECDEC_DATA_CORRECTED || status == SECDEC_PARITY_CORRECTED) {
-		if (!secdec_parity_map_set(map, address, parity)) return SECDEC_FAILED;
-		for (size_t i = 0; i < map->count; ++i)
-			if (map->entries[i].word_address == address) map->entries[i].word_value = word;
+		if (!app2_record_write_parity(key, word, map)) return SECDEC_FAILED;
 	}
 	return status;
 }
@@ -125,7 +124,7 @@ bool app2_record_write_parity(s3k_word_t address, s3k_word_t word, secdec_parity
 
 s3k_err_t app2_execute_memory_instruction(const app2_memory_instruction_t *instruction)
 {
-	s3k_word_t address = instruction->address;
+	s3k_word_t *address = instruction->address;
 	s3k_word_t value = instruction->value;
 	if (instruction->operation == APP2_MEMORY_WRITE) {
 		if (!instruction->value_available) return S3K_ERR_INVARG;
@@ -167,31 +166,31 @@ void app2_handle_memory_access_fault(void)
 		app2_fail_stop();
 	}
 
-	/* Reject accesses outside the protected region or with invalid alignment. */
-	if (instruction.address < BITFLIP_MEMORY_BASE ||
+	/* Check byte offsets without touching protected memory. */
+	s3k_word_t address = (s3k_word_t)instruction.address;
+	if (address < BITFLIP_MEMORY_BASE ||
 	    instruction.access_width > BITFLIP_MEMORY_SIZE ||
-	    instruction.address > BITFLIP_MEMORY_BASE + BITFLIP_MEMORY_SIZE - instruction.access_width ||
-	    instruction.address % instruction.access_width != 0)
+	    address > BITFLIP_MEMORY_BASE + BITFLIP_MEMORY_SIZE - instruction.access_width)
 	{
-		printf("TRAP> Invalid memory access at 0x%lx (width %u)\n", instruction.address, instruction.access_width);
+		printf("TRAP> Invalid memory access at 0x%lx (width %u)\n", address, instruction.access_width);
 		app2_fail_stop();
 	}
 
-	s3k_word_t word_address = instruction.address & ~(s3k_word_t)(WORD_BYTES - 1);
+	s3k_word_t word_address = address & ~(s3k_word_t)(WORD_BYTES - 1);
 
 	/* SECDED tracks whole words, so one instruction must not span two words. */
-	if (instruction.address + instruction.access_width > word_address + WORD_BYTES) {
-		printf("TRAP> Instruction spans multiple words at 0x%lx\n", instruction.address);
+	if (address + instruction.access_width > word_address + WORD_BYTES) {
+		printf("TRAP> Instruction spans multiple words at 0x%lx\n", address);
 		app2_fail_stop();
 	}
 
 	if (app2_grant_memory_access(&instruction) != S3K_SUCCESS) {
-		printf("TRAP> Failed to grant memory access at 0x%lx\n", instruction.address);
+		printf("TRAP> Failed to grant memory access at 0x%lx\n", address);
 		app2_fail_stop();
 	}
 
 	/* Check and repair the old word before reading or modifying it. */
-	secdec_status_t status = app2_verify_read_word(word_address, &parity_map);
+	secdec_status_t status = app2_verify_read_word((secdec_word_t *)word_address, &parity_map);
 	if (status != SECDEC_CLEAN && status != SECDEC_DATA_CORRECTED &&
 	    status != SECDEC_PARITY_CORRECTED) {
 		printf("TRAP> Failed to verify/read word at 0x%lx with status %d\n", word_address, status);
@@ -199,7 +198,7 @@ void app2_handle_memory_access_fault(void)
 	}
 
 	if (app2_execute_memory_instruction(&instruction) != S3K_SUCCESS) {
-		printf("TRAP> Failed to execute memory instruction at 0x%lx\n", instruction.address);
+		printf("TRAP> Failed to execute memory instruction at 0x%lx\n", address);
 		app2_fail_stop();
 	}
 

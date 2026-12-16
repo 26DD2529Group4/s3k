@@ -20,7 +20,7 @@ typedef enum {
  */
 typedef struct {
 	app2_memory_operation_t operation; ///< Whether the instruction reads or writes memory.
-	s3k_word_t address;                ///< Effective address accessed by the instruction.
+	s3k_word_t *address;                ///< Effective address accessed by the instruction.
 	s3k_word_t value;                  ///< Value read from the source register for a store.
 	bool value_available;               ///< Whether value contains a captured source register value.
 	bool load_unsigned;                ///< Whether a narrow load is zero extended.
@@ -96,7 +96,7 @@ s3k_err_t app2_grant_memory_access(const app2_memory_instruction_t *instruction)
  * @param parity_map Mapping containing the word's stored parity.
  * @return SECDED result for the word.
  */
-secdec_status_t app2_verify_read_word(secdec_word_t word_address, secdec_parity_map_t *parity_map);
+secdec_status_t app2_verify_read_word(secdec_word_t *word_address, secdec_parity_map_t *parity_map);
 
 /**
  * @brief Calculate and record SECDED parity for the word produced by a store.
