@@ -111,3 +111,7 @@ TODO: Implement the trap handler in a separate process that monitors all the oth
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+# Presentation
+
+[This](Bitflip_Resistance.pdf) is the slideshow used for the 70% project advancement presentation on 2026-12-16.
