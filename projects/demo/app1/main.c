@@ -25,10 +25,8 @@ int mem_cap_init(s3k_index_t mon_idx, s3k_index_t idx, s3k_fuel_t cfree,
 	int derived_idx = s3k_mon_mem_derive(mon_idx, idx, cfree, perm, base, size);
 	if (derived_idx < 0) {
 		printf("App1> Failed to derive memory capability %lx, err=%d\n", base, derived_idx);
-		return -1;
 	}
-	return derived_idx;
-	
+	return derived_idx;	
 }
 
 void mem_init(s3k_index_t mon_idx, s3k_index_t idx, s3k_pmp_slot_t slot, s3k_fuel_t cfree,
@@ -74,7 +72,7 @@ void app2_init(void)
 
 	int derived_idx = mem_cap_init(mon_idx, S3K_BOOT_MEM_RAM_IDX, shared_fuel, shared_perm, shared_base, shared_size);
 	if (derived_idx < 0) {
-		printf("App1> Failed to derive monitor capability, err=%d\n", derived_idx);
+		printf("App1> Failed to derive memory capability, err=%d\n", derived_idx);
 		return;
 	}
 
@@ -103,7 +101,7 @@ void app2_init(void)
 	}
 	if (s3k_mon_reg_set(S3K_BOOT_MON_P2_IDX, S3K_REG_A1,
 						(s3k_word_t)derived_idx) != 0) {
-		printf("App1> Failed to pass monitor index to App2\n");
+		printf("App1> Failed to pass memory capability index to App2\n");
 		return;
 	}
 

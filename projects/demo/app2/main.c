@@ -21,30 +21,30 @@ void init_shared_message(void)
 	// __asm__ volatile("fence rw, rw" ::: "memory");
 }
 
-void mem_pmp_init(s3k_index_t monitor_idx, s3k_index_t derived_idx, s3k_pmp_slot_t slot,
+void mem_pmp_init(s3k_index_t monitor_idx, s3k_index_t mem_cap_idx, s3k_pmp_slot_t slot,
 		    s3k_mem_perm_t perm, s3k_word_t base, s3k_word_t size)
 {
 	s3k_word_t addr = s3k_pmp_napot_encode(base, size);
-	int err = s3k_mon_mem_pmp_set(monitor_idx, (s3k_index_t)derived_idx, slot, perm, addr);
+	int err = s3k_mon_mem_pmp_set(monitor_idx, (s3k_index_t)mem_cap_idx, slot, perm, addr);
 	if (err != 0) {
 		printf("App1> Failed to set PMP for derived memory %lx, err=%d\n", base, err);
 		return;
 	}
 }
 
-void mem_pmp_clear(s3k_index_t monitor_idx, s3k_index_t derived_idx)
+void mem_pmp_clear(s3k_index_t monitor_idx, s3k_index_t mem_cap_idx)
 {
-	int err = s3k_mon_mem_pmp_clear(monitor_idx, (s3k_index_t)derived_idx);
+	int err = s3k_mon_mem_pmp_clear(monitor_idx, (s3k_index_t)mem_cap_idx);
 	if (err != 0) {
-		printf("App1> Failed to clear PMP for derived memory %lx, err=%d\n", err);
+		printf("App1> Failed to clear PMP for derived memory, err=%d\n", err);
 		return;
 	}
 }
 
 
-int main(s3k_index_t monitor_idx, s3k_index_t derived_idx)
+int main(s3k_index_t monitor_idx, s3k_index_t mem_cap_idx)
 {
-	app2_trap_handler_setup(monitor_idx, derived_idx, trap_stack, 1024);
+	app2_trap_handler_setup(monitor_idx, mem_cap_idx, trap_stack, 1024);
 	puts("App2> trap handler set up");
 
 
@@ -53,7 +53,7 @@ int main(s3k_index_t monitor_idx, s3k_index_t derived_idx)
 	s3k_word_t shared_perm = S3K_MEM_PERM_RW;
 	s3k_word_t shared_slot = 3;
 
-	mem_pmp_init(monitor_idx, derived_idx, shared_slot, shared_perm, shared_base, shared_size);
+	mem_pmp_init(monitor_idx, mem_cap_idx, shared_slot, shared_perm, shared_base, shared_size);
 
 	// debug
 	// s3k_word_t pc;
@@ -66,7 +66,7 @@ int main(s3k_index_t monitor_idx, s3k_index_t derived_idx)
 	app2_parity_init();
 	puts("App2> shared message set");
 	
-	mem_pmp_clear(monitor_idx, derived_idx); // comment to disable bitflip protection
+	mem_pmp_clear(monitor_idx, mem_cap_idx); // comment to disable bitflip protection
 	printf("App2> Bitflip protection enabled\n");
 
 	//printf("App2> byte 2: %c\n", shared[2]); // debug

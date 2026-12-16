@@ -5,7 +5,7 @@
 #define WORD_BYTES sizeof(secdec_word_t)
 #define WORD_COUNT (BITFLIP_MEMORY_SIZE / WORD_BYTES)
 
-static s3k_index_t g_monitor_idx, g_derived_idx;
+static s3k_index_t g_monitor_idx, g_mem_cap_idx;
 static secdec_parity_entry_t parity_entries[WORD_COUNT];
 static secdec_parity_map_t parity_map = {parity_entries, 0, WORD_COUNT};
 
@@ -24,11 +24,11 @@ void app2_trap_handler(void)
 	app2_handle_memory_access_fault();
 }
 
-void app2_trap_handler_setup(s3k_index_t monitor_idx, s3k_index_t derived_idx,
+void app2_trap_handler_setup(s3k_index_t monitor_idx, s3k_index_t mem_cap_idx,
 			     void *stack_base, size_t stack_size)
 {
 	g_monitor_idx = monitor_idx;
-	g_derived_idx = derived_idx;
+	g_mem_cap_idx = mem_cap_idx;
 	s3k_vreg_set(S3K_VREG_TPC, (s3k_word_t)app2_trap_handler);
 	s3k_vreg_set(S3K_VREG_TSP, (s3k_word_t)stack_base + stack_size);
 }
@@ -90,13 +90,13 @@ s3k_err_t app2_grant_memory_access(const app2_memory_instruction_t *instruction)
 {
 	/* A read may need write access to repair a corrupted data bit. */
 	(void)instruction;
-	return s3k_mon_mem_pmp_set(g_monitor_idx, g_derived_idx, 3, S3K_MEM_PERM_RW,
+	return s3k_mon_mem_pmp_set(g_monitor_idx, g_mem_cap_idx, 3, S3K_MEM_PERM_RW,
 				   s3k_pmp_napot_encode(BITFLIP_MEMORY_BASE, BITFLIP_MEMORY_SIZE));
 }
 
 s3k_err_t app2_revoke_memory_access(void)
 {
-	return s3k_mon_mem_pmp_clear(g_monitor_idx, g_derived_idx);
+	return s3k_mon_mem_pmp_clear(g_monitor_idx, g_mem_cap_idx);
 }
 
 secdec_status_t app2_verify_read_word(secdec_word_t address, secdec_parity_map_t *map)
