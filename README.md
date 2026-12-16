@@ -1,9 +1,10 @@
-# Memory Bitflip Resistence for S3K
+# Memory Bitflip Resistence on S3K
 
 This project is built from https://github.com/kth-step/s3k/tree/2026-sys-sec as part of the 2026 KTH Project Course on Operating Systems and Compiler Support for Security (DD22529).
 
-Students :  
-Lou REINA--KUNTZIGER, Rayan BELAHCENE (Group 4)
+Students (Group 4):  
+Lou REINA--KUNTZIGER (LouReinaK)  
+Rayan BELAHCENE (NakoGH)
 
 The goal of this project is to add the ability to resist bitflips on a set region of memory.
 The chosen implementation uses SECDED (Single Error Correction, Double Error Detection). The design decisions are detailed in the [Design decisions](#design-decisions) section.
@@ -76,7 +77,7 @@ The project chose SECDED as a compromise between memory overhead and implementat
 
 The two considered interfaces were explicit protection requests from the application and transparent interception of memory accesses. Explicit requests would be simpler, but require application code to cooperate. The chosen design is transparent: access to the protected region is mediated by memory-access exceptions, rather than asking the application to call the monitor for each operation.
 
-Checks could be performed periodically, for example at the start of each major frame, or on every read and write. Periodic checks have lower overhead but leave a window in which errors can accumulate or be read. The design therefore checks each and every single memory access, accepting the additional runtime cost. To keep that cost bounded, the checks apply only to the selected region, not to the application's code.
+Checks could be performed periodically, for example at the start of each major frame, or on every read and write. Periodic checks have lower overhead but leave a window in which errors can accumulate or be read. Our design therefore checks each and every single memory access, accepting the additional runtime cost. To keep that cost bounded, the checks apply only to the selected region, not to the application's code.
 
 For a protected read, the process raises an exception due to the lack of read capability, the handler disassembles the faulting instruction, checks the corresponding word against its stored parity, and corrects a single-bit error before allowing the read to complete. For a write, it computes and records parity for the resulting word. The handler grants only the temporary memory permission needed for that operation, executes the access once, revokes the permission, and advances the saved program counter by the decoded instruction length before resuming the program. If an error cannot be corrected, or handling otherwise fails, the protected application must stop rather than continue with potentially corrupted data.
 
@@ -93,10 +94,19 @@ See dedicated README for more details.
 Theses tutorials are traces of the original S3K repository, demonstrating usage of S3K capabilities.
 They do not concern the present project.
 
+## Limitations
+
+* SECDEC by definition only corrects with one bitflip and detects up to two.
+* We cannot address the integrity of executable code.
+* The integrity of the trap handler's code and stack is not garantied, which means that bitflips can happen inside the process and compromise the bitflip verification/correction.
+* Compressed instructions are not covered by the trap handler's decoder.  
 
 ## Future Work
 
-- Implement the trap handler in a separate process that monitors all the other processes. This implies a way to catch the exception raised by the target process due to lack of RW capabilities inside the monitoring process.
+- Currently the trap handler is called and run in the samme process app2. This involves that app2 owns its own monitor. This design was chosen for the initial prototype for simplicity but needs to be fixed.  
+TODO: Implement the trap handler in a separate process that monitors all the other processes. This implies a way to catch the exception raised by the target process due to lack of RW capabilities inside the monitoring process, probably using IPC.
+
+- SECDEC can only correct one bitflip and detect two. If one data word is left unchecked (and potentially repaired) too long because it is not accessed, the probability of having more than one bitflip increases.
 
 ## License
 
